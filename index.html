@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#18243a"><meta name="description" content="Personal Social Media Link Library">
+<link rel="manifest" href="manifest.json"><link rel="stylesheet" href="styles.css">
+<title>My Link Library</title>
+</head>
+<body>
+<header class="topbar">
+  <div><div class="eyebrow">PERSONAL COLLECTION</div><h1>আমার Link Library</h1><p>সব পছন্দের লিংক এক জায়গায়</p></div>
+  <button id="themeBtn" class="icon-btn" title="Theme">☾</button>
+</header>
+<main>
+  <section class="stats">
+    <div class="stat"><span>মোট লিংক</span><strong id="totalCount">0</strong></div>
+    <div class="stat"><span>ক্যাটাগরি</span><strong id="categoryCount">0</strong></div>
+    <div class="stat"><span>প্রিয় লিংক</span><strong id="favoriteCount">0</strong></div>
+  </section>
+  <section class="toolbar">
+    <input id="searchInput" type="search" placeholder="নাম, URL বা নোট দিয়ে খুঁজুন…">
+    <button class="primary" id="addBtn">＋ নতুন লিংক</button>
+  </section>
+  <section class="filters">
+    <select id="categoryFilter"><option value="">সব ক্যাটাগরি</option></select>
+    <select id="platformFilter"><option value="">সব প্ল্যাটফর্ম</option></select>
+    <select id="typeFilter"><option value="">সব ধরনের লিংক</option></select>
+    <select id="sortFilter"><option value="newest">সর্বশেষ যোগ করা</option><option value="az">নাম (A–Z)</option><option value="oldest">আগে যোগ করা</option></select>
+    <label class="check"><input type="checkbox" id="favoriteOnly"> শুধু প্রিয়</label>
+  </section>
+  <section class="category-tools">
+    <div><h2>ক্যাটাগরি</h2><p>নিজের মতো ক্যাটাগরি ও সাবক্যাটাগরি সাজান</p></div>
+    <button id="manageCategoriesBtn" class="secondary">ক্যাটাগরি ম্যানেজ</button>
+  </section>
+  <section id="linkGrid" class="grid"></section>
+  <div id="emptyState" class="empty" hidden><div class="empty-icon">🔖</div><h3>এখনো কোনো লিংক নেই</h3><p>তোমার পছন্দের চ্যানেল, পেজ, গ্রুপ, ভিডিও বা পোস্টের লিংক যোগ করো।</p><button class="primary" id="emptyAddBtn">প্রথম লিংক যোগ করো</button></div>
+  <section class="data-tools">
+    <div><h2>ডেটা ও ব্যাকআপ</h2><p>ডেটা এই ব্রাউজারেই সংরক্ষিত থাকবে। নিয়মিত ব্যাকআপ রাখুন।</p></div>
+    <div class="data-actions"><button id="exportBtn" class="secondary">↓ Backup Export</button><label class="secondary file-label">↑ Backup Import<input type="file" id="importInput" accept=".json,application/json" hidden></label></div>
+  </section>
+</main>
+<dialog id="linkDialog">
+<form id="linkForm" method="dialog">
+  <div class="dialog-head"><div><div class="eyebrow">SAVE A LINK</div><h2 id="formHeading">নতুন লিংক যোগ করুন</h2></div><button type="button" class="icon-btn" id="closeLinkDialog">✕</button></div>
+  <input type="hidden" id="editId">
+  <label>লিংকের নাম / Title <span>*</span><input id="linkTitle" required maxlength="120" placeholder="যেমন: প্রিয় টেকনোলজি চ্যানেল"></label>
+  <label>লিংক URL <span>*</span><input id="linkUrl" required type="url" placeholder="https://…"></label>
+  <div class="form-row">
+    <label>Platform<select id="linkPlatform"><option>YouTube</option><option>Facebook</option><option>Instagram</option><option>TikTok</option><option>Telegram</option><option>X (Twitter)</option><option>Reddit</option><option>LinkedIn</option><option>Pinterest</option><option>Other</option></select></label>
+    <label>Link Type<select id="linkType"><option>Channel</option><option>Page</option><option>Group</option><option>Video</option><option>Post</option><option>Profile</option><option>Other</option></select></label>
+  </div>
+  <div class="form-row">
+    <label>Category <span>*</span><select id="linkCategory" required></select></label>
+    <label>Subcategory<select id="linkSubcategory"><option value="">নেই</option></select></label>
+  </div>
+  <label>Description / Notes<textarea id="linkNotes" rows="3" placeholder="এই লিংক সম্পর্কে কিছু লিখতে চাইলে…"></textarea></label>
+  <label class="check favorite-check"><input type="checkbox" id="linkFavorite"> ⭐ Favorite হিসেবে রাখুন</label>
+  <div class="dialog-actions"><button type="button" class="secondary" id="cancelLink">বাতিল</button><button type="submit" class="primary">Save Link</button></div>
+</form>
+</dialog>
+<dialog id="categoryDialog">
+<form id="categoryForm" method="dialog">
+  <div class="dialog-head"><div><div class="eyebrow">ORGANIZE YOUR LIBRARY</div><h2>ক্যাটাগরি ম্যানেজ</h2></div><button type="button" class="icon-btn" id="closeCategoryDialog">✕</button></div>
+  <div class="category-create"><label>নতুন ক্যাটাগরি<input id="newCategory" placeholder="যেমন: Technology"></label><button type="button" id="createCategory" class="primary">যোগ করুন</button></div>
+  <div id="categoryList" class="category-list"></div>
+  <div class="dialog-actions"><button type="button" class="primary" id="doneCategories">সম্পন্ন</button></div>
+</form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<footer>My Link Library · Offline-ready PWA</footer>
+<script src="app.js"></script>
+</body></html>
