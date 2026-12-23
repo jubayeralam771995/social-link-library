@@ -1,21 +1,28 @@
-MY LINK LIBRARY — SUPABASE CLOUD SYNC
-
-এই সংস্করণে Email/Password Login এবং Supabase Cloud Sync যোগ করা হয়েছে।
-আপনার Supabase Project URL ও Publishable Key app.js ফাইলে যুক্ত আছে।
+MY LINK LIBRARY — PWA
 
 ব্যবহার:
-1. ZIP Extract করুন।
-2. GitHub Repository-তে পুরোনো অ্যাপের ফাইলগুলো নতুন ফাইল দিয়ে Replace করুন।
-3. Commit changes করুন এবং GitHub Pages deploy হওয়া পর্যন্ত অপেক্ষা করুন।
-4. PC-তে ওয়েবসাইট খুলে Create account দিয়ে Email ও কমপক্ষে ৬ অক্ষরের Password দিন।
-5. Email verification চালু থাকলে Inbox থেকে verify করুন, তারপর Login করুন।
-6. PC-র পুরোনো IndexedDB লিংক Login করার পর Cloud-এ Sync হবে।
-7. Mobile-এ একই URL খুলে একই Email/Password দিয়ে Login করুন।
-8. Offline অবস্থায় লোকাল ডেটা কাজ করবে; অনলাইনে এলে Sync Now বা স্বয়ংক্রিয় Sync হবে।
+1. ZIP ফাইল Extract করুন।
+2. PWA install করার জন্য HTTPS-এ হোস্ট করতে হবে (যেমন GitHub Pages / Netlify) অথবা localhost থেকে চালাতে হবে। শুধু index.html-এ double-click করলে Install ও Offline Service Worker কাজ করবে না।
+3. Chrome-এ হোস্ট করা URL খুলুন → Install app / Add to Home Screen চাপুন।
+4. প্রথমবার অনলাইনে খুলে অ্যাপ লোড হতে দিন। এরপর অ্যাপটি Offline-এও চলবে।
 
-গুরুত্বপূর্ণ:
-- PC-র Backup JSON ফাইল আলাদা করে নিরাপদে রাখুন।
-- Supabase Database Password বা sb_secret key কখনো app.js-এ দেবেন না।
-- Publishable key frontend-এ রাখা স্বাভাবিক; নিরাপত্তা RLS policy-র উপর নির্ভর করে।
-- একই সময়ে একাধিক ডিভাইসে একই রেকর্ড সম্পাদনা করলে সর্বশেষ updated timestamp অনুযায়ী পরিবর্তন বেছে নেওয়া হয়।
-- এই সংস্করণে Sync ব্যবহার করতে ইন্টারনেট সংযোগ ও Supabase Auth account প্রয়োজন।
+ডেটা কোথায় থাকবে:
+- লিংক ও ক্যাটাগরি Chrome-এর IndexedDB-তে এই ডিভাইস/ব্রাউজারেই থাকে।
+- এটি ফোনের সাধারণ File Manager-এ আলাদা ফাইল হিসেবে নিজে থেকে জমা হয় না।
+- Chrome-এর site data clear করলে ডেটা মুছে যেতে পারে। তাই নিয়মিত Backup Export করে JSON ফাইল নিরাপদে রাখুন।
+- অন্য ফোনে নিতে Backup Export করে নতুন ডিভাইসে Backup Import করুন।
+
+ফিচার:
+- Channel, Page, Group, Video, Post, Profile, Other
+- Category ও Subcategory create/rename/delete
+- Search, Category/Platform/Type filter, Favorite, sorting
+- Notes, edit, permanent delete with confirmation
+- Duplicate URL warning
+- JSON backup export/import
+- Light/Dark theme
+- Offline-ready PWA
+
+নোট:
+- অ্যাপের ফাইলগুলো static web app। PWA install-এর জন্য HTTPS hosting প্রয়োজন।
+- Category delete করলে ওই category-র সব saved link-ও confirmation-এর পর delete হয়।
+- Added Date ও Tags ফিচার রাখা হয়নি, ব্যবহারকারীর অনুরোধ অনুযায়ী।
