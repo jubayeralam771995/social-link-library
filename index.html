@@ -11,6 +11,18 @@
   <div><div class="eyebrow">PERSONAL COLLECTION</div><h1>আমার Link Library</h1><p>সব পছন্দের লিংক এক জায়গায়</p></div>
   <button id="themeBtn" class="icon-btn" title="Theme">☾</button>
 </header>
+<section class="cloud-panel" id="cloudPanel">
+  <div class="cloud-info"><strong>☁ Cloud Sync</strong><span id="cloudStatus">Login করলে PC ও Mobile-এর লিংক Sync হবে।</span></div>
+  <div id="authControls" class="auth-controls">
+    <input id="authEmail" type="email" placeholder="Email address" autocomplete="email">
+    <input id="authPassword" type="password" placeholder="Password (কমপক্ষে ৬ অক্ষর)" autocomplete="current-password">
+    <button id="signInBtn" class="primary">Login</button>
+    <button id="signUpBtn" class="secondary">Create account</button>
+  </div>
+  <div id="signedInControls" class="signed-in-controls" hidden>
+    <span id="signedInEmail"></span><button id="syncNowBtn" class="secondary">↻ Sync Now</button><button id="signOutBtn" class="secondary">Logout</button>
+  </div>
+</section>
 <main>
   <section class="stats">
     <div class="stat"><span>মোট লিংক</span><strong id="totalCount">0</strong></div>

@@ -4,8 +4,8 @@ const $=id=>document.getElementById(id);
 const defaults=['Technology','Education','Entertainment','News','Music','Design','Business','Personal'];
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE)){const s=d.createObjectStore(STORE,{keyPath:'id'});s.createIndex('title','title');}if(!d.objectStoreNames.contains(CAT_STORE))d.createObjectStore(CAT_STORE,{keyPath:'name'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 function all(store){return new Promise((res,rej)=>{const r=db.transaction(store).objectStore(store).getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
-function put(store,item){return new Promise((res,rej)=>{const r=db.transaction(store,'readwrite').objectStore(store).put(item);r.onsuccess=()=>res();r.onerror=()=>rej(r.error);});}
-function remove(store,key){return new Promise((res,rej)=>{const r=db.transaction(store,'readwrite').objectStore(store).delete(key);r.onsuccess=()=>res();r.onerror=()=>rej(r.error);});}
+function put(store,item){return new Promise((res,rej)=>{const value={...item,updatedAt:Date.now()};const r=db.transaction(store,'readwrite').objectStore(store).put(value);r.onsuccess=()=>{if(!cloudApplying)scheduleCloudSync();res();};r.onerror=()=>rej(r.error);});}
+function remove(store,key){return new Promise((res,rej)=>{const r=db.transaction(store,'readwrite').objectStore(store).delete(key);r.onsuccess=()=>{if(!cloudApplying){queueDeletion(store,key);scheduleCloudSync();}res();};r.onerror=()=>rej(r.error);});}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600);}
 function escapeHTML(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function refresh(){links=await all(STORE);categories=await all(CAT_STORE);render();}
@@ -37,5 +37,57 @@ $('categoryList').onclick=async e=>{const b=e.target.closest('button[data-cat]')
 $('exportBtn').onclick=async()=>{const data={app:'My Link Library',version:1,exportedAt:new Date().toISOString(),categories:await all(CAT_STORE),links:await all(STORE)};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-link-library-backup.json';a.click();URL.revokeObjectURL(a.href);toast('Backup Export হয়েছে।');};
 $('importInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.links)||!Array.isArray(d.categories))throw Error();if(!confirm(`Backup থেকে ${d.links.length}টি লিংক ও ${d.categories.length}টি ক্যাটাগরি Import করবেন? একই ID থাকলে পুরোনোটি Replace হবে।`))return;for(const c of d.categories){if(!c.name)continue;const existing=categories.find(x=>x.name.toLowerCase()===c.name.toLowerCase());if(!existing)await put(CAT_STORE,c);else await put(CAT_STORE,{...existing,subcategories:[...new Set([...(existing.subcategories||[]),...(c.subcategories||[])])]});}for(const x of d.links){if(!x.id||!x.url||!x.title)continue;const dup=links.find(y=>y.url.toLowerCase()===x.url.toLowerCase()&&y.id!==x.id);if(dup&&!confirm(`একই URL পাওয়া গেছে: ${x.title}. Import চালিয়ে যাবেন?`))continue;await put(STORE,x);}await refresh();toast('Backup Import সম্পন্ন।');}catch{alert('Backup ফাইলটি সঠিক নয় বা পড়া যাচ্ছে না।');}finally{e.target.value='';}};
 $('themeBtn').onclick=()=>{document.body.classList.toggle('dark');$('themeBtn').textContent=document.body.classList.contains('dark')?'☀':'☾';localStorage.setItem('sll-theme',document.body.classList.contains('dark')?'dark':'light');};
-(async()=>{try{db=await openDB();if(!(await all(CAT_STORE)).length)for(const name of defaults)await put(CAT_STORE,{name,subcategories:[]});if(localStorage.getItem('sll-theme')==='dark')document.body.classList.add('dark');await refresh();updateFilters();}catch(e){console.error(e);alert('এই ব্রাউজারে Local Database চালু করা যাচ্ছে না। Chrome ব্যবহার করুন।');}})();
+
+// Supabase Cloud Sync. Publishable keys are intended for browser use; never put a secret key here.
+const SUPABASE_URL='https://dsulirvrckgzzxnxuwgw.supabase.co';
+const SUPABASE_KEY='sb_publishable_oi1IKWHRMLsoBeBPsnghyw_3w7e_3ub';
+let cloudSession=null, cloudApplying=false, syncTimer=null, syncBusy=false;
+const SESSION_KEY='sll-supabase-session', DELETE_KEY='sll-pending-deletes';
+function pendingDeletes(){try{return JSON.parse(localStorage.getItem(DELETE_KEY)||'[]')}catch{return []}}
+function queueDeletion(store,key){const q=pendingDeletes();q.push({store,key:String(key)});localStorage.setItem(DELETE_KEY,JSON.stringify([...new Map(q.map(x=>[x.store+':'+x.key,x])).values()]));}
+function cloudStatus(msg){$('cloudStatus').textContent=msg;}
+function scheduleCloudSync(){if(!cloudSession||cloudApplying)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncAll().catch(e=>{console.error(e);cloudStatus('Sync হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করে Sync Now চাপুন।');}),1200);}
+async function authRequest(path,body){const r=await fetch(SUPABASE_URL+'/auth/v1/'+path,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.msg||d.message||d.error_description||'Authentication failed');return d;}
+function saveSession(s){cloudSession=s;localStorage.setItem(SESSION_KEY,JSON.stringify(s));showAuthState();}
+function showAuthState(){const signed=!!cloudSession?.access_token;$('authControls').hidden=signed;$('signedInControls').hidden=!signed;$('signedInEmail').textContent=cloudSession?.user?.email||'';if(signed)cloudStatus('Login করা আছে। Sync প্রস্তুত।');else cloudStatus('Login করলে PC ও Mobile-এর লিংক Sync হবে।');}
+async function refreshSession(){if(!cloudSession?.refresh_token)return false;try{const s=await authRequest('token?grant_type=refresh_token',{refresh_token:cloudSession.refresh_token});saveSession(s);return true}catch{cloudSession=null;localStorage.removeItem(SESSION_KEY);showAuthState();return false;}}
+async function cloudFetch(path,opts={}){if(!cloudSession?.access_token)throw Error('প্রথমে Login করুন।');let headers={'apikey':SUPABASE_KEY,'Authorization':'Bearer '+cloudSession.access_token,'Content-Type':'application/json',...(opts.headers||{})};let r=await fetch(SUPABASE_URL+'/rest/v1/'+path,{...opts,headers});if(r.status===401&&await refreshSession()){headers.Authorization='Bearer '+cloudSession.access_token;r=await fetch(SUPABASE_URL+'/rest/v1/'+path,{...opts,headers});}if(!r.ok){const t=await r.text();throw Error(t||'Cloud request failed');}return r.status===204?null:r.json();}
+async function signIn(){const email=$('authEmail').value.trim(),password=$('authPassword').value;if(!email||!password)return toast('Email ও Password দিন।');try{cloudStatus('Login হচ্ছে…');const s=await authRequest('token?grant_type=password',{email,password});saveSession(s);$('authPassword').value='';await syncAll();toast('Login ও Sync সম্পন্ন।');}catch(e){cloudStatus('Login ব্যর্থ');alert('Login করা যায়নি: '+e.message);}}
+async function signUp(){const email=$('authEmail').value.trim(),password=$('authPassword').value;if(!email||password.length<6)return toast('সঠিক Email ও কমপক্ষে ৬ অক্ষরের Password দিন।');try{cloudStatus('Account তৈরি হচ্ছে…');const s=await authRequest('signup',{email,password});if(s.access_token){saveSession(s);await syncAll();toast('Account তৈরি ও Sync হয়েছে।');}else{cloudStatus('Email verification প্রয়োজন।');alert('Account তৈরি হয়েছে। Email Inbox থেকে verification সম্পন্ন করে তারপর Login করুন।');}}catch(e){cloudStatus('Account তৈরি হয়নি');alert('Account তৈরি করা যায়নি: '+e.message);}}
+async function syncAll(){
+ if(!cloudSession||syncBusy)return;syncBusy=true;cloudStatus('Cloud-এর সঙ্গে Sync হচ্ছে…');
+ try{
+  // Apply queued deletions first.
+  const dels=pendingDeletes(),remaining=[];
+  for(const d of dels){try{if(d.store===STORE)await cloudFetch('library_links?user_id=eq.'+encodeURIComponent(cloudSession.user.id)+'&id=eq.'+encodeURIComponent(d.key),{method:'DELETE'});else if(d.store===CAT_STORE)await cloudFetch('library_categories?user_id=eq.'+encodeURIComponent(cloudSession.user.id)+'&name=eq.'+encodeURIComponent(d.key),{method:'DELETE'});}catch(e){remaining.push(d);}}
+  localStorage.setItem(DELETE_KEY,JSON.stringify(remaining));
+  const uid=cloudSession.user.id;
+  const [remoteLinks,remoteCats,localLinks,localCats]=await Promise.all([
+   cloudFetch('library_links?select=id,data,updated_at&user_id=eq.'+uid),
+   cloudFetch('library_categories?select=name,data,updated_at&user_id=eq.'+uid),
+   all(STORE),all(CAT_STORE)
+  ]);
+  cloudApplying=true;
+  const localL=new Map(localLinks.map(x=>[x.id,x])),remoteL=new Map(remoteLinks.map(x=>[x.id,x]));
+  const pushL=[];
+  for(const [id,remote] of remoteL){const local=localL.get(id);if(!local){await put(STORE,{...remote.data,id,updatedAt:Date.parse(remote.updated_at)||Date.now()});}else{const lt=Number(local.updatedAt||local.created||0),rt=Date.parse(remote.updated_at)||0;if(rt>lt){await put(STORE,{...remote.data,id,updatedAt:rt});}else pushL.push({...local,user_id:uid,data:local});}}
+  for(const [id,local] of localL)if(!remoteL.has(id))pushL.push({...local,user_id:uid,data:local});
+  if(pushL.length)await cloudFetch('library_links?on_conflict=user_id,id',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(pushL.map(x=>({user_id:uid,id:x.id,data:x.data,updated_at:new Date(Number(x.updatedAt||Date.now())).toISOString()})))});
+  const localC=new Map(localCats.map(x=>[x.name,x])),remoteC=new Map(remoteCats.map(x=>[x.name,x])),pushC=[];
+  for(const [name,remote] of remoteC){const local=localC.get(name);if(!local){await put(CAT_STORE,{...remote.data,name,updatedAt:Date.parse(remote.updated_at)||Date.now()});}else{const lt=Number(local.updatedAt||0),rt=Date.parse(remote.updated_at)||0;if(rt>lt)await put(CAT_STORE,{...remote.data,name,updatedAt:rt});else pushC.push({...local,user_id:uid,data:local});}}
+  for(const [name,local] of localC)if(!remoteC.has(name))pushC.push({...local,user_id:uid,data:local});
+  if(pushC.length)await cloudFetch('library_categories?on_conflict=user_id,name',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(pushC.map(x=>({user_id:uid,name:x.name,data:x.data,updated_at:new Date(Number(x.updatedAt||Date.now())).toISOString()})))});
+  cloudApplying=false;await refresh();updateFilters();cloudStatus('সর্বশেষ Sync: '+new Date().toLocaleTimeString()); 
+ }catch(e){cloudApplying=false;throw e;}finally{syncBusy=false;}
+}
+$('signInBtn').onclick=signIn;$('signUpBtn').onclick=signUp;$('syncNowBtn').onclick=()=>syncAll().then(()=>toast('Sync সম্পন্ন।')).catch(e=>alert('Sync হয়নি: '+e.message));
+$('signOutBtn').onclick=()=>{cloudSession=null;localStorage.removeItem(SESSION_KEY);showAuthState();toast('Logout হয়েছে।');};
+window.addEventListener('online',()=>{if(cloudSession)scheduleCloudSync();});
+// Periodically check for changes made on the other device.
+setInterval(()=>{if(cloudSession&&navigator.onLine&&!document.hidden)scheduleCloudSync();},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cloudSession&&navigator.onLine)scheduleCloudSync();});
+try{cloudSession=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');}catch{cloudSession=null;}
+showAuthState();
+
+(async()=>{try{db=await openDB();if(!(await all(CAT_STORE)).length)for(const name of defaults)await put(CAT_STORE,{name,subcategories:[]});if(localStorage.getItem('sll-theme')==='dark')document.body.classList.add('dark');await refresh();updateFilters();if(cloudSession){syncAll().catch(e=>{console.error(e);cloudStatus('Sync-এর জন্য ইন্টারনেট প্রয়োজন।');});}}catch(e){console.error(e);alert('এই ব্রাউজারে Local Database চালু করা যাচ্ছে না। Chrome ব্যবহার করুন।');}})();
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error));
